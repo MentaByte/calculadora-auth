@@ -42,14 +42,14 @@ Necesitas una cuenta gratis en https://dash.cloudflare.com y Node.js instalado.
 ```bash
 cd worker
 npx wrangler login
-npx wrangler d1 create calculadora-auth
+npx wrangler d1 create clientes-apps
 ```
 
 El último comando imprime un `database_id`. Pégalo en `wrangler.toml` (reemplaza `REEMPLAZAR_CON_DATABASE_ID`).
 
 ```bash
-npx wrangler d1 migrations apply calculadora-auth --remote
-npx wrangler d1 execute calculadora-auth --remote --file=import.sql
+npx wrangler d1 migrations apply clientes-apps --remote
+npx wrangler d1 execute clientes-apps --remote --file=import.sql
 npx wrangler deploy
 ```
 
@@ -66,7 +66,7 @@ Debe responder `{"ok":true}`.
 Para comprobar que se importaron todas las licencias:
 
 ```bash
-npx wrangler d1 execute calculadora-auth --remote --command "SELECT COUNT(*) FROM licenses"
+npx wrangler d1 execute clientes-apps --remote --command "SELECT COUNT(*) FROM licenses"
 ```
 
 ---
@@ -95,8 +95,8 @@ revócalo **en los dos sitios**. Después puedes pausar o borrar el proyecto de 
 
 ## Administrar licencias
 
-Desde el panel de Cloudflare: **Storage & Databases → D1 → calculadora-auth → Console**,
-o con `npx wrangler d1 execute calculadora-auth --remote --command "..."`.
+Desde el panel de Cloudflare: **Storage & Databases → D1 → clientes-apps → Console**,
+o con `npx wrangler d1 execute clientes-apps --remote --command "..."`.
 
 Crear un código nuevo (se genera solo, formato `MF-XXXX-XXXX-XXXX`):
 
@@ -125,7 +125,7 @@ SELECT code, device_id IS NOT NULL AS activada, revoked, activated_at, last_vali
 ## Probar en local
 
 ```bash
-npx wrangler d1 migrations apply calculadora-auth --local
-npx wrangler d1 execute calculadora-auth --local --command "INSERT INTO licenses DEFAULT VALUES RETURNING code"
+npx wrangler d1 migrations apply clientes-apps --local
+npx wrangler d1 execute clientes-apps --local --command "INSERT INTO licenses DEFAULT VALUES RETURNING code"
 npx wrangler dev
 ```

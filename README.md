@@ -53,7 +53,7 @@ Los usuarios pueden instalar la calculadora como app:
 
 ## 🔑 Generar códigos de licencia
 
-Desde Cloudflare → D1 → `calculadora-auth` → Console (o con `npx wrangler d1 execute calculadora-auth --remote --command "..."`):
+Desde Cloudflare → D1 → `clientes-apps` → Console (o con `npx wrangler d1 execute clientes-apps --remote --command "..."`):
 
 ```sql
 INSERT INTO licenses DEFAULT VALUES
