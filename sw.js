@@ -3,7 +3,7 @@
    Estrategia: Cache First con fallback a red
    =============================================== */
 
-const CACHE_NAME = 'calculadora-v1.62'; //optimizacion para safari
+const CACHE_NAME = 'calculadora-v1.63'; // migración a Cloudflare
 
 const BASE = self.location.pathname.replace(/sw\.js$/, '');
 
@@ -68,9 +68,6 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(event.request.url);
   const isLocal = url.origin === self.location.origin;
-
-  // Supabase siempre a la red — nunca cachear
-  if (url.hostname.includes('supabase')) return;
 
   // core/index.html y auth.js — network first para validación fresca
   if (url.pathname.includes('core/index.html') || url.pathname.includes('auth.js')) {

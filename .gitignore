@@ -1,0 +1,3 @@
+worker/import.sql
+worker/node_modules/
+worker/.wrangler/

@@ -3,7 +3,7 @@
    Versión iOS: optimizado para Safari/WebKit
    =============================================== */
 
-const CACHE_NAME = 'calculadora-ios-v1.2';
+const CACHE_NAME = 'calculadora-ios-v1.3';
 
 const BASE = self.location.pathname.replace(/sw\.js$/, '');
 
@@ -62,7 +62,7 @@ self.addEventListener('activate', event => {
 /* ------------------------------------------------
    FETCH
    Estrategia para iOS:
-   - Supabase: siempre a la red
+   - API (otro dominio): nunca se intercepta
    - core/index.html: network-first (para validación fresca)
    - Resto: cache-first con fallback a red
 ------------------------------------------------ */
@@ -70,9 +70,6 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-
-  // Supabase: nunca cachear
-  if (url.hostname.includes('supabase')) return;
 
   const isLocal = url.origin === self.location.origin;
   if (!isLocal) return;

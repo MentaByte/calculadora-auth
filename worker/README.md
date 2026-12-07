@@ -1,0 +1,131 @@
+# API de licencias en Cloudflare (Worker + D1)
+
+Reemplaza a Supabase. Las respuestas son las mismas que daban las Edge Functions
+`activate` y `validate`, así que la app funciona igual.
+**Cloudflare D1 no pausa la base de datos por inactividad**, así que ya no necesitas un script keep-alive.
+
+Plan gratis: 100.000 peticiones/día al Worker, 5 GB en D1. Sobra para esto.
+
+---
+
+## Paso 1 · Exportar las licencias de Supabase
+
+En Supabase → **SQL Editor**, ejecuta esto. Devuelve **una sola celda** con todos los `INSERT` listos para D1:
+
+```sql
+select string_agg(
+  format(
+    'INSERT INTO licenses (id, code, device_id, session_token, activated_at, last_validated, revoked, created_at) VALUES (%L, %L, %L, %L, %L, %L, %s, %L);',
+    id, code, device_id, session_token,
+    to_json(activated_at) #>> '{}',
+    to_json(last_validated) #>> '{}',
+    case when revoked then 1 else 0 end,
+    to_json(created_at) #>> '{}'
+  ),
+  E'\n'
+) as sql
+from licenses;
+```
+
+Copia el resultado completo y guárdalo como `worker/import.sql`. **No lo subas a GitHub**: tiene los códigos y
+los tokens. Ya está en `.gitignore`.
+
+> Si te sale un error de columna inexistente, tu tabla tiene otro nombre de columna. Ejecuta
+> `select * from licenses limit 1;` y ajusta la consulta.
+
+---
+
+## Paso 2 · Crear la base de datos y el Worker
+
+Necesitas una cuenta gratis en https://dash.cloudflare.com y Node.js instalado.
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler d1 create calculadora-auth
+```
+
+El último comando imprime un `database_id`. Pégalo en `wrangler.toml` (reemplaza `REEMPLAZAR_CON_DATABASE_ID`).
+
+```bash
+npx wrangler d1 migrations apply calculadora-auth --remote
+npx wrangler d1 execute calculadora-auth --remote --file=import.sql
+npx wrangler deploy
+```
+
+`deploy` imprime la URL del Worker, por ejemplo `https://calculadora-auth.TU-SUBDOMINIO.workers.dev`.
+
+Comprueba que responde:
+
+```bash
+curl https://calculadora-auth.TU-SUBDOMINIO.workers.dev/health
+```
+
+Debe responder `{"ok":true}`.
+
+Para comprobar que se importaron todas las licencias:
+
+```bash
+npx wrangler d1 execute calculadora-auth --remote --command "SELECT COUNT(*) FROM licenses"
+```
+
+---
+
+## Paso 3 · Apuntar la app al Worker
+
+En la raíz del repo, reemplaza el marcador por tu subdominio real:
+
+```bash
+grep -rl "calculadora-auth.REEMPLAZAR.workers.dev" --include=*.html --include=*.js . | xargs sed -i 's/calculadora-auth.REEMPLAZAR.workers.dev/calculadora-auth.TU-SUBDOMINIO.workers.dev/g'
+```
+
+(En macOS usa `sed -i ''` en vez de `sed -i`.) Haz commit y publica en GitHub Pages.
+
+Las versiones de caché de `sw.js` e `ios/sw.js` ya están subidas, así que las apps instaladas
+descargan la versión nueva la próxima vez que se abren con internet.
+
+---
+
+## Paso 4 · Apagar Supabase (cuando todo funcione)
+
+Espera unos días a que los usuarios abran la app y se actualicen. Mientras tanto, si revocas a alguien,
+revócalo **en los dos sitios**. Después puedes pausar o borrar el proyecto de Supabase y quitar el script keep-alive.
+
+---
+
+## Administrar licencias
+
+Desde el panel de Cloudflare: **Storage & Databases → D1 → calculadora-auth → Console**,
+o con `npx wrangler d1 execute calculadora-auth --remote --command "..."`.
+
+Crear un código nuevo (se genera solo, formato `MF-XXXX-XXXX-XXXX`):
+
+```sql
+INSERT INTO licenses DEFAULT VALUES RETURNING code;
+```
+
+Revocar un acceso:
+
+```sql
+UPDATE licenses SET revoked = 1 WHERE code = 'MF-XXXX-XXXX-XXXX';
+```
+
+Liberar un código para usarlo en otro dispositivo:
+
+```sql
+UPDATE licenses SET device_id = NULL, session_token = NULL WHERE code = 'MF-XXXX-XXXX-XXXX';
+```
+
+Ver todas las licencias:
+
+```sql
+SELECT code, device_id IS NOT NULL AS activada, revoked, activated_at, last_validated FROM licenses ORDER BY created_at DESC;
+```
+
+## Probar en local
+
+```bash
+npx wrangler d1 migrations apply calculadora-auth --local
+npx wrangler d1 execute calculadora-auth --local --command "INSERT INTO licenses DEFAULT VALUES RETURNING code"
+npx wrangler dev
+```

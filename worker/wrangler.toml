@@ -1,0 +1,10 @@
+name = "calculadora-auth"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "calculadora-auth"
+# Reemplaza con el ID que te da: npx wrangler d1 create calculadora-auth
+database_id = "REEMPLAZAR_CON_DATABASE_ID"
+migrations_dir = "migrations"
