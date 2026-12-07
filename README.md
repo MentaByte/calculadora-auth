@@ -75,7 +75,7 @@ Para revocar el acceso de un usuario:
 
 ```sql
 UPDATE licenses
-SET revoked = 1
+SET status = 'revoked'
 WHERE code = 'MF-XXXX-XXXX-XXXX';
 ```
 
@@ -132,7 +132,7 @@ La tabla `licenses` vive en Cloudflare D1 (SQLite). Su estructura está en [`wor
 
 ### "Acceso no válido"
 - Verifica que el código exista en D1
-- Confirma que `revoked = false`
+- Confirma que `status = 'active'`
 
 ### La calculadora no carga offline
 - Abre la app al menos una vez con internet

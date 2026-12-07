@@ -41,17 +41,22 @@ async function readBody(request) {
   }
 }
 
+// Una licencia está bloqueada si su status no es 'active' (p. ej. 'revoked')
+function isBlocked(lic) {
+  return String(lic.status || "active").toLowerCase() !== "active";
+}
+
 async function activate(env, body) {
   const code = typeof body.code === "string" ? body.code.trim() : "";
   const device_id = typeof body.device_id === "string" ? body.device_id.trim() : "";
   if (!code || !device_id) return json({ error: "invalid_code" });
 
-  const lic = await env.DB.prepare("SELECT * FROM licenses WHERE code = ?")
+  const lic = await env.DB.prepare("SELECT rowid AS rid, * FROM licenses WHERE code = ? LIMIT 1")
     .bind(code)
     .first();
 
   if (!lic) return json({ error: "invalid_code" });
-  if (lic.revoked) return json({ error: "revoked" });
+  if (isBlocked(lic)) return json({ error: "revoked" });
 
   // Ya activada en otro dispositivo
   if (lic.device_id && lic.device_id !== device_id) {
@@ -60,23 +65,24 @@ async function activate(env, body) {
 
   // Mismo dispositivo reactivando: devuelve su token actual
   if (lic.device_id === device_id && lic.session_token) {
-    await env.DB.prepare("UPDATE licenses SET last_validated = ? WHERE id = ?")
-      .bind(now(), lic.id)
+    await env.DB.prepare("UPDATE licenses SET last_opened = ? WHERE rowid = ?")
+      .bind(now(), lic.rid)
       .run();
     return json({ session_token: lic.session_token });
   }
 
   // Primera activación: vincula el dispositivo y genera token.
-  // El "device_id IS NULL OR device_id = ?" evita que dos dispositivos
-  // activen el mismo código al mismo tiempo.
+  // La condición sobre device_id evita que dos dispositivos activen
+  // el mismo código al mismo tiempo.
   const token = newToken();
   const ts = now();
   const res = await env.DB.prepare(
     `UPDATE licenses
-        SET device_id = ?, session_token = ?, activated_at = COALESCE(activated_at, ?), last_validated = ?
-      WHERE id = ? AND revoked = 0 AND (device_id IS NULL OR device_id = ?)`
+        SET device_id = ?, session_token = ?, is_activated = 1,
+            activated_at = COALESCE(activated_at, ?), last_opened = ?
+      WHERE rowid = ? AND lower(status) = 'active' AND (device_id IS NULL OR device_id = ?)`
   )
-    .bind(device_id, token, ts, ts, lic.id, device_id)
+    .bind(device_id, token, ts, ts, lic.rid, device_id)
     .run();
 
   if (!res.meta || res.meta.changes !== 1) {
@@ -90,18 +96,18 @@ async function validate(env, body) {
   const device_id = typeof body.device_id === "string" ? body.device_id : "";
   if (!session_token) return json({ valid: false, error: "no_token" });
 
-  const lic = await env.DB.prepare("SELECT * FROM licenses WHERE session_token = ?")
+  const lic = await env.DB.prepare("SELECT rowid AS rid, * FROM licenses WHERE session_token = ? LIMIT 1")
     .bind(session_token)
     .first();
 
   if (!lic) return json({ valid: false, error: "not_found" });
-  if (lic.revoked) return json({ valid: false, error: "revoked" });
+  if (isBlocked(lic)) return json({ valid: false, error: "revoked" });
   if (lic.device_id && device_id && lic.device_id !== device_id) {
     return json({ valid: false, error: "device_mismatch" });
   }
 
-  await env.DB.prepare("UPDATE licenses SET last_validated = ? WHERE id = ?")
-    .bind(now(), lic.id)
+  await env.DB.prepare("UPDATE licenses SET last_opened = ? WHERE rowid = ?")
+    .bind(now(), lic.rid)
     .run();
 
   return json({ valid: true });

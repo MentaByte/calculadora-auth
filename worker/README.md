@@ -15,7 +15,7 @@ En Supabase → **SQL Editor**, ejecuta esto. Devuelve **una sola celda** con to
 ```sql
 -- Genera los INSERT con las columnas que tenga tu tabla, sean cuales sean
 select string_agg(stmt, E'\n') as sql from (
-  select 'INSERT INTO licenses (' || string_agg(key, ', ' order by ord) || ') VALUES (' ||
+  select 'INSERT INTO licenses (' || string_agg(quote_ident(key), ', ' order by ord) || ') VALUES (' ||
          string_agg(
            case json_typeof(value)
              when 'null'    then 'NULL'
@@ -103,25 +103,25 @@ o con `npx wrangler d1 execute clientes-apps --remote --command "..."`.
 Crear un código nuevo (se genera solo, formato `MF-XXXX-XXXX-XXXX`):
 
 ```sql
-INSERT INTO licenses DEFAULT VALUES RETURNING code;
+INSERT INTO licenses ("APP") VALUES ('calculadora') RETURNING code;
 ```
 
-Revocar un acceso:
+Revocar un acceso (cualquier `status` distinto de `active` bloquea la app):
 
 ```sql
-UPDATE licenses SET revoked = 1 WHERE code = 'MF-XXXX-XXXX-XXXX';
+UPDATE licenses SET status = 'revoked' WHERE code = 'MF-XXXX-XXXX-XXXX';
 ```
 
 Liberar un código para usarlo en otro dispositivo:
 
 ```sql
-UPDATE licenses SET device_id = NULL, session_token = NULL WHERE code = 'MF-XXXX-XXXX-XXXX';
+UPDATE licenses SET device_id = NULL, session_token = NULL, is_activated = 0 WHERE code = 'MF-XXXX-XXXX-XXXX';
 ```
 
 Ver todas las licencias:
 
 ```sql
-SELECT code, device_id IS NOT NULL AS activada, revoked, activated_at, last_validated FROM licenses ORDER BY created_at DESC;
+SELECT code, "APP", status, is_activated, activated_at, last_opened, "numero asignado" FROM licenses ORDER BY activated_at DESC;
 ```
 
 ## Probar en local
