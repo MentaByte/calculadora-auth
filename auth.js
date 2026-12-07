@@ -4,7 +4,7 @@
    =============================================== */
 
 // URL del Worker de Cloudflare (ver worker/README.md)
-const API_URL = "https://calculadora-auth.REEMPLAZAR.workers.dev";
+const API_URL = "https://calculadora-auth.nabilft.workers.dev";
 
 /**
  * Genera o recupera el ID único del dispositivo
