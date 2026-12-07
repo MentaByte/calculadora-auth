@@ -13,25 +13,27 @@ Plan gratis: 100.000 peticiones/día al Worker, 5 GB en D1. Sobra para esto.
 En Supabase → **SQL Editor**, ejecuta esto. Devuelve **una sola celda** con todos los `INSERT` listos para D1:
 
 ```sql
-select string_agg(
-  format(
-    'INSERT INTO licenses (id, code, device_id, session_token, activated_at, last_validated, revoked, created_at) VALUES (%L, %L, %L, %L, %L, %L, %s, %L);',
-    id, code, device_id, session_token,
-    to_json(activated_at) #>> '{}',
-    to_json(last_validated) #>> '{}',
-    case when revoked then 1 else 0 end,
-    to_json(created_at) #>> '{}'
-  ),
-  E'\n'
-) as sql
-from licenses;
+-- Genera los INSERT con las columnas que tenga tu tabla, sean cuales sean
+select string_agg(stmt, E'\n') as sql from (
+  select 'INSERT INTO licenses (' || string_agg(key, ', ' order by ord) || ') VALUES (' ||
+         string_agg(
+           case json_typeof(value)
+             when 'null'    then 'NULL'
+             when 'boolean' then case when value::text = 'true' then '1' else '0' end
+             when 'number'  then value::text
+             else quote_literal(value #>> '{}')
+           end, ', ' order by ord) || ');' as stmt
+  from (select row_number() over () as rn, row_to_json(l) as j from licenses l) r,
+       json_each(r.j) with ordinality as e(key, value, ord)
+  group by rn
+) t;
 ```
 
 Copia el resultado completo y guárdalo como `worker/import.sql`. **No lo subas a GitHub**: tiene los códigos y
 los tokens. Ya está en `.gitignore`.
 
-> Si te sale un error de columna inexistente, tu tabla tiene otro nombre de columna. Ejecuta
-> `select * from licenses limit 1;` y ajusta la consulta.
+> Si al importar en D1 sale `table licenses has no column named X`, tu tabla tiene columnas
+> extra: agrégalas en D1 con `ALTER TABLE licenses ADD COLUMN X TEXT;` y vuelve a importar.
 
 ---
 
