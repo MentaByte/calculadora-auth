@@ -5,6 +5,6 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "clientes-apps"
-# Reemplaza con el ID que te da: npx wrangler d1 create calculadora-auth
+# Reemplaza con el ID que te da: npx wrangler d1 create clientes-apps
 database_id = "REEMPLAZAR_CON_DATABASE_ID"
 migrations_dir = "migrations"
