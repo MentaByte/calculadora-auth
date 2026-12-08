@@ -3,8 +3,8 @@
    ⚠️ NO MODIFICAR - Compatible con todas las PWAs
    =============================================== */
 
-const SUPABASE_URL = "https://zgatennqbagmyfbpiakr.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnYXRlbm5xYmFnbXlmYnBpYWtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwMTg3NTEsImV4cCI6MjA4NjU5NDc1MX0.5c_IoL3_PM1zwFsuvblkoCoWbP9-4BSaMcIwSasLprw";
+// URL del Worker de Cloudflare (ver worker/README.md)
+const API_URL = "https://calculadora-auth.nabilft.workers.dev";
 
 /**
  * Genera o recupera el ID único del dispositivo
@@ -30,11 +30,10 @@ export function getDeviceId() {
  */
 export async function activateLicense(code) {
   const device_id = getDeviceId();
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/activate`, {
+  const res = await fetch(`${API_URL}/activate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
     },
     body: JSON.stringify({ code, device_id }),
   });
@@ -52,11 +51,10 @@ export async function validateSession() {
   if (!session_token) return { valid: false, error: "no_token" };
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/validate`, {
+    const res = await fetch(`${API_URL}/validate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
       },
       body: JSON.stringify({ session_token, device_id }),
     });

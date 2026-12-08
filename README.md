@@ -1,6 +1,6 @@
 # 🔐 Calculadora con Autenticación
 
-Calculadora Android fake con sistema de autenticación por códigos de licencia usando Supabase.
+Calculadora Android fake con sistema de autenticación por códigos de licencia usando Cloudflare Workers + D1 (ver [`worker/README.md`](worker/README.md)).
 
 ## 📋 Estructura del Proyecto
 
@@ -13,8 +13,9 @@ calculadora-auth/
 ├── fenix.html         # Página de acceso revocado
 ├── icon-192.png       # Ícono PWA 192x192
 ├── icon-512.png       # Ícono PWA 512x512
-└── core/
-    └── index.html     # Calculadora protegida
+├── core/
+│   └── index.html     # Calculadora protegida
+└── worker/            # API de licencias (Cloudflare Worker + D1)
 ```
 
 ## 🚀 Cómo funciona
@@ -52,13 +53,8 @@ Los usuarios pueden instalar la calculadora como app:
 
 ## 🔑 Generar códigos de licencia
 
-### Opción A: Desde Supabase UI
-1. Ve a Table Editor → `licenses`
-2. Insert row
-3. Deja el `code` vacío (se genera automático)
-4. Guarda
+Desde Cloudflare → D1 → `clientes-apps` → Console (o con `npx wrangler d1 execute clientes-apps --remote --command "..."`):
 
-### Opción B: Desde SQL Editor
 ```sql
 INSERT INTO licenses DEFAULT VALUES
 RETURNING code;
@@ -79,7 +75,7 @@ Para revocar el acceso de un usuario:
 
 ```sql
 UPDATE licenses
-SET revoked = TRUE
+SET status = 'revoked'
 WHERE code = 'MF-XXXX-XXXX-XXXX';
 ```
 
@@ -91,7 +87,7 @@ El Service Worker permite que la calculadora funcione sin conexión después de 
 
 - **Cache-first** para archivos locales (HTML, CSS, iconos)
 - **Network-first** para `core/index.html` y `auth.js` (validación fresca)
-- **Never cache** para Supabase (validación siempre online cuando hay internet)
+- **Never cache** para la API (validación siempre online cuando hay internet)
 
 ## 🎨 Personalización
 
@@ -117,7 +113,7 @@ npx serve .
 # o
 python -m http.server 8000
 
-# 2. Genera un código en Supabase
+# 2. Genera un código en D1 (ver worker/README.md)
 
 # 3. Abre en navegador
 http://localhost:8000/?k=TU-CODIGO-AQUI
@@ -130,26 +126,13 @@ http://localhost:8000/?k=TU-CODIGO-AQUI
 
 ## 📊 Base de Datos (Referencia)
 
-La tabla `licenses` en Supabase ya existe con esta estructura:
-
-```sql
-CREATE TABLE licenses (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  code TEXT UNIQUE DEFAULT generate_license_code(),
-  device_id TEXT,
-  session_token TEXT UNIQUE,
-  activated_at TIMESTAMPTZ,
-  last_validated TIMESTAMPTZ,
-  revoked BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-```
+La tabla `licenses` vive en Cloudflare D1 (SQLite). Su estructura está en [`worker/migrations/0001_licenses.sql`](worker/migrations/0001_licenses.sql).
 
 ## 🔧 Troubleshooting
 
 ### "Acceso no válido"
-- Verifica que el código exista en Supabase
-- Confirma que `revoked = false`
+- Verifica que el código exista en D1
+- Confirma que `status = 'active'`
 
 ### La calculadora no carga offline
 - Abre la app al menos una vez con internet
@@ -160,13 +143,14 @@ CREATE TABLE licenses (
 - Genera un nuevo código para otro dispositivo
 
 ### Validación siempre dice "sin internet"
-- Verifica las credenciales de Supabase en `auth.js`
-- Confirma que las Edge Functions estén desplegadas
+- Verifica que `API_URL` apunte a tu Worker (en `auth.js` y en los `index.html`)
+- Abre `https://<tu-worker>.workers.dev/health`, debe responder `{"ok":true}`
 
 ## ✅ Checklist de Despliegue
 
 - [ ] Subir todos los archivos al servidor
-- [ ] Generar códigos de licencia en Supabase
+- [ ] Desplegar el Worker y la base D1 (`worker/README.md`)
+- [ ] Generar códigos de licencia en D1
 - [ ] Probar activación con código válido
 - [ ] Probar funcionamiento offline
 - [ ] Probar revocación de acceso
